@@ -18,7 +18,7 @@ import type { Product } from '@/lib/types'
 import type { ProductFormValues } from '@/lib/actions/products'
 
 interface EditProductModalProps {
-  product: Product
+  product: Pick<Product, 'id' | 'name' | 'category' | 'reorder_threshold'>
 }
 
 export function EditProductModal({ product }: EditProductModalProps) {
@@ -37,7 +37,7 @@ export function EditProductModal({ product }: EditProductModalProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
           <Pencil className="h-4 w-4" />
           <span className="sr-only">Edit {product.name}</span>
         </Button>

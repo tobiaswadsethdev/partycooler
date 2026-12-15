@@ -2,7 +2,7 @@
 
 ## Design Philosophy
 
-Partycooler is built around three core principles:
+Partycooler looks and feels like a modern SaaS product (think Linear, Vercel, Resend): calm neutral surfaces, one confident brand color, crisp type and generous whitespace. It is built around four core principles:
 
 1. **Clarity First** - Inventory management requires instant comprehension. Every metric, status, and action should be immediately understandable without cognitive load.
 
@@ -10,72 +10,83 @@ Partycooler is built around three core principles:
 
 3. **Trust Through Consistency** - Reliable data presentation builds user confidence. Consistent patterns, predictable interactions, and stable layouts create a trustworthy experience.
 
+4. **Polish Signals Quality** - Subtle depth (hairline borders, soft shadows, a faint brand glow) and small touches (⌘K palette, segmented controls, status pills) make the product feel premium without adding noise.
+
 ---
 
 ## Color System
 
 ### Philosophy
-The color palette is intentionally restrained to maintain focus on data. We use a cool-toned neutral base with strategic accent colors that convey meaning rather than decoration.
+Cool zinc neutrals carry the interface; a single **indigo/violet brand color** marks actions, focus and active state. Semantic colors carry meaning only (stock in/out, warnings). All tokens are defined in OKLCh in `app/globals.css`.
 
-### Primary Palette (5 Colors Max)
+### Core Palette
 
-| Token | Purpose | Value |
-|-------|---------|-------|
-| `--primary` | Actions, interactive elements, brand identity | Cool blue `hsl(210, 60%, 45%)` |
-| `--background` | Page backgrounds, canvas | Near-white `hsl(210, 20%, 98%)` |
-| `--foreground` | Primary text, headings | Dark slate `hsl(210, 25%, 10%)` |
-| `--muted` | Secondary text, borders, disabled states | Gray `hsl(210, 15%, 65%)` |
-| `--card` | Elevated surfaces, containers | White `hsl(0, 0%, 100%)` |
+| Token | Purpose | Light | Dark |
+|-------|---------|-------|------|
+| `--primary` | Actions, focus ring, active nav icon, brand | Indigo `oklch(0.55 0.22 275)` | `oklch(0.66 0.19 277)` |
+| `--background` | Page canvas | Off-white `oklch(0.985 0.002 264)` | `oklch(0.155 0.012 270)` |
+| `--card` | Elevated surfaces | White | `oklch(0.19 0.013 270)` |
+| `--sidebar` | App-shell frame around the inset content panel | `oklch(0.975 0.003 264)` | `oklch(0.135 0.011 270)` |
+| `--foreground` | Primary text | `oklch(0.21 0.02 265)` | `oklch(0.97 0.004 264)` |
+| `--muted-foreground` | Secondary text, labels, metadata | `oklch(0.54 0.02 265)` | `oklch(0.68 0.016 265)` |
+| `--border` | Hairlines | `oklch(0.92 0.006 264)` | `white / 8%` |
+| `--accent` | Hover surfaces (tinted with brand hue) | `oklch(0.955 0.02 275)` | `oklch(0.27 0.045 277)` |
 
 ### Semantic Colors
 
 | Token | Purpose | Usage |
 |-------|---------|-------|
-| `--success` | Positive states, ingress transactions | Green tones for "stock in" |
-| `--destructive` | Alerts, egress transactions, low stock | Red tones for "stock out" and warnings |
-| `--warning` | Approaching thresholds, expiry warnings | Amber for attention without alarm |
+| `--success` | Stock in, healthy stock, positive net | Emerald `oklch(0.6 0.15 158)` |
+| `--destructive` | Stock out, out of stock, negative net, delete | Red `oklch(0.6 0.21 22)` |
+| `--warning` | Low stock, adjustments | Amber `oklch(0.75 0.16 70)` |
+| `--brand-glow` | Radial glow behind hero / highlighted cards | primary at 18–22% alpha |
+| `--diverge-pos` / `--diverge-neg` | Diverging pair for heat tables (indigo / orange) | see Heat tables |
+
+Use the Tailwind utilities (`text-success`, `bg-destructive/10`, `ring-warning/30`, …) — never `text-[var(--…)]`.
+
+### Chart Palette
+
+`--chart-1`…`--chart-5`: indigo, cyan, magenta, amber, emerald. Transaction charts still use success/destructive; neutral series use `--chart-1` (= primary).
 
 ### Dark Mode
 
-Dark mode is implemented via `next-themes` with Tailwind's `class` strategy. The `ThemeProvider` wraps the app root with `attribute="class"`, `defaultTheme="system"`, and `enableSystem` so the initial theme matches the OS preference. Toggling adds or removes the `.dark` class on `<html>`, which activates the `.dark { }` token overrides in `globals.css`.
-
-- All color tokens have dark-mode variants defined in `globals.css` under `.dark`
-- Colors use the OKLCh color space for perceptually uniform dark and light variants
-- User preference is persisted to `localStorage` by next-themes
+Implemented via `next-themes` with the `class` strategy (`defaultTheme="system"`). The `.dark` block in `globals.css` overrides every token. Dark surfaces are slightly blue-tinted rather than pure gray, and borders are translucent white so they read correctly on any surface. Theme can be changed from the header toggle, the user menu (Light / Dark / System) and the ⌘K palette.
 
 ### Color Usage Rules
 
-1. **Never use gradients** unless explicitly requested - solid colors only
-2. **Maximum 3 colors visible** in any single component
-3. **Success/Destructive for transactions** - Green = stock in, Red = stock out
-4. **Muted for secondary information** - timestamps, IDs, metadata
-5. **Primary only for actions** - buttons, links, interactive elements
-
----
-
+1. **Gradients are allowed, sparingly** — only for: the brand glow (`.bg-glow`), the hero headline (`.text-gradient`, `.text-brand-gradient`), avatar fallbacks, and decorative previews. Never on data, tables or form controls.
+2. **Maximum 3 colors visible** in any single component (excluding neutrals)
+3. **Success/Destructive for transactions** — green = stock in, red = stock out, amber = adjustment
+4. **Tinted backgrounds for status** — `bg-{tone}/10` + `text-{tone}` + `ring-{tone}/20`, never solid fills for passive status
+5. **Primary only for actions and active state**
 ## Typography
 
 ### Font Stack
 
 ```css
---font-sans: 'Inter', system-ui, -apple-system, sans-serif;
---font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;  /* Geist */
+--font-mono: var(--font-geist-mono), ui-monospace, monospace;               /* Geist Mono */
 ```
+
+Fonts are loaded with `next/font/google` in `app/layout.tsx` and exposed as CSS variables on `<html>`. Headings (`h1`–`h3`) get `tracking-tight` globally.
 
 ### Type Scale
 
 | Element | Size | Weight | Line Height | Usage |
 |---------|------|--------|-------------|-------|
-| Page Title | 2rem (32px) | 700 | 1.2 | Main page headings |
-| Section Header | 1.5rem (24px) | 600 | 1.3 | Card titles, section dividers |
-| Card Title | 1.125rem (18px) | 600 | 1.4 | Widget headers, modal titles |
+| Hero (landing) | 3.75rem (60px) | 600, `tracking-tighter` | 1.05 | Marketing headline only |
+| Page Title | 1.75rem (28px) | 600 | 1.2 | `PageHeader` title |
+| Eyebrow | 0.75rem (12px) | 600, uppercase, `tracking-wider`, `text-primary` | 1.4 | Above page titles |
+| Section Header | 1rem (16px) | 600 | 1.4 | `Panel` and chart-card titles use 14px; settings row titles 16px |
+| Table header | 0.6875rem (11px) | 500, uppercase, `tracking-wider` | 1.4 | `headRowClass` column labels |
+| KPI value | 1.875rem (30px) | 600, `tabular-nums` | 1.1 | `StatCard` values |
 | Body | 1rem (16px) | 400 | 1.5 | Primary content, descriptions |
 | Small | 0.875rem (14px) | 400 | 1.5 | Table cells, secondary info |
 | Caption | 0.75rem (12px) | 500 | 1.4 | Labels, timestamps, metadata |
 
 ### Typography Rules
 
-1. **Maximum 2 font families** - Inter for UI, monospace for data/codes only
+1. **Maximum 2 font families** - Geist for UI, Geist Mono for code, URLs and step numbers only
 2. **Use `text-balance`** on headings for optimal line breaks
 3. **Use `text-pretty`** on body text to prevent orphans
 4. **Numbers in tables** use tabular-nums for alignment
@@ -107,11 +118,15 @@ Use Tailwind's spacing scale consistently:
 ### Container Widths
 
 ```
-Mobile:     100% with px-4 padding
-Tablet:     max-w-3xl (768px)
-Desktop:    max-w-6xl (1152px)
-Wide:       max-w-7xl (1280px) for dashboard only
+App pages:   max-w-7xl (1280px), px-4 / sm:px-6 / lg:px-8, py-6
+Landing:     max-w-6xl (1152px), px-6
+Auth form:   max-w-sm (384px) in the left half of a 2-column split
+Settings:    260px description column + max-w-xl card
 ```
+
+### App Shell
+
+The protected layout uses the shadcn sidebar in **`variant="inset"`**: the sidebar sits on the `--sidebar` canvas and page content lives in a rounded, shadowed panel (`SidebarInset`). The header is sticky, translucent (`bg-background/80 backdrop-blur-md`) and contains: sidebar trigger · breadcrumb · ⌘K search · theme toggle · **Record** CTA (opens the global dialog).
 
 ### Grid Patterns
 
@@ -132,141 +147,182 @@ Tablet+:  Traditional table with horizontal scroll if needed
 
 ## Component Patterns
 
-### Cards
+Shared building blocks live in `components/shared/`. Prefer them over ad-hoc markup.
 
-Cards are the primary container for content groupings.
+### PageHeader (`shared/PageHeader.tsx`)
 
 ```
-Structure:
-┌─────────────────────────────┐
-│ Header (optional)           │
-│ - Title (left)              │
-│ - Actions (right)           │
-├─────────────────────────────┤
-│ Content                     │
-│                             │
-├─────────────────────────────┤
-│ Footer (optional)           │
-└─────────────────────────────┘
+HOME                                   <- eyebrow: text-xs uppercase text-primary
+Grab a drink, log it in seconds        <- title: text-2xl/28px semibold
+Record what goes in and out…           <- description: text-sm muted
+                                [Actions →]  (right-aligned on sm+)
+```
 
+### Cards & Surfaces
+
+```
 Styling:
-- Background: var(--card)
-- Border: 1px solid var(--border)
-- Border radius: var(--radius) (8px)
-- Shadow: shadow-sm (subtle elevation)
-- Padding: p-4 (content), p-4 (header/footer)
+- Background: bg-card
+- Border: 1px hairline (border)
+- Radius: rounded-xl (12px); hero/feature panels rounded-2xl
+- Shadow: shadow-xs at rest, shadow-md on hover for interactive cards
+- Chart cards: header separated by border-b, title text-base
 ```
 
-### Data Display
+Highlighted panels (e.g. "Record transaction", sidebar MCP promo) add a `.bg-glow` layer at the top.
 
-**Stat Cards:**
+### StatCard (`shared/StatCard.tsx`)
+
 ```
-┌──────────────────┐
-│ Label      [icon]│
-│ 247              │  <- Large number, font-semibold
-│ +12 from last wk │  <- Trend indicator, text-sm
-└──────────────────┘
+┌──────────────────────────┐
+│ Label           [■ icon] │  <- icon chip: size-8 rounded-lg, tinted by tone
+│ 247                      │  <- text-3xl semibold tabular-nums
+│ in the last 7 days       │  <- hint, text-xs muted
+│ (optional children)      │  <- e.g. in/out/net footer with border-t
+└──────────────────────────┘
+tone: default | success | destructive | warning
 ```
 
-**Transaction Rows:**
+### StatusPill (`shared/StatusPill.tsx`)
+
+Rounded-full label with tinted background and inset ring. Use `dot` for stock state (In stock / Low stock / Out of stock) and `icon` for transaction type. Transaction-type metadata (label, tone, icon, sign) comes from `shared/TransactionType.tsx` — `ingress`/`stock_in`, `egress`/`stock_out`, `adjustment`/`stock_adjustment`.
+
+### Attribution (Pant)
+
+Pant-paid restocks are credited to **Pant**, not the recorder. In transaction tables show the type pill followed by a primary-tone `Pant` pill (Recycle icon), and in the "By" column show `Pant` with a muted "recorded by …" line. In the team matrix, contributors render with distinct avatars: initials (people), a green Recycle chip (Pant), a muted UserX chip (former members). Always use `attributedTo()` from `lib/attribution.ts` rather than reading `recorder` directly.
+
+### Heat tables (team matrix)
+
+`components/activity/UserProductMatrix.tsx` is the reference. Rules:
+
+- **Metric toggle** (segmented, same style as Inventory filters): Net balance · Taken · Stocked in.
+- **Net is diverging:** `--diverge-pos` (indigo) = stocked in more than taken, `--diverge-neg` (orange) = took more, zero = plain card surface. **Taken / Stocked in are sequential** in the matching single hue. Never red/green here — those are the reserved stock-in/out status colors and fail colorblind readers as a diverging pair.
+- **Four equal tint steps per arm** (`color-mix(in oklch, <hue> 14/26/40/55%, var(--card))`) on a square-root scale so one outlier doesn't flatten the rest.
+- **Values are always printed in text ink**, never in the tint color; the tint only encodes magnitude. No activity renders as a muted `·`.
+- Cells are inset pills (`p-[3px]` → 2px surface gap between fills), focusable, with a hover ring and a tooltip that leads with the value (`−6 net`), then `Contributor · Product`, then `Stocked in · Took`.
+- A scale legend sits in the toolbar. Rows: people sorted by the selected metric, then a heavier divider, then Pant and Former member. Columns: most active product first. Total column and footer are neutral (no tint).
+
+Validated with the dataviz validator (both modes): poles pass lightness band, chroma, CVD separation (ΔE ≥ 28 protan/tritan) and contrast ≥ 3:1; text on the strongest tint is ≥ 7:1.
+
+| Token | Light | Dark |
+|-------|-------|------|
+| `--diverge-pos` | `oklch(0.55 0.22 275)` | `oklch(0.64 0.19 277)` |
+| `--diverge-neg` | `oklch(0.66 0.18 40)` | `oklch(0.66 0.16 45)` |
+
+### Data tables (`shared/DataTable.tsx`)
+
 ```
-┌─────────────────────────────────────────────────┐
-│ [+/-] Product Name    Qty    Type    Timestamp  │
-│  ↑     Left-aligned   Right  Badge   Right/muted│
-│ Green=in, Red=out                               │
-└─────────────────────────────────────────────────┘
+DataCard       rounded-xl border bg-card shadow-xs overflow-hidden
+headRowClass   bg-muted/40, 11px uppercase tracking-wider muted labels
+bodyRowClass   py-3, pl-4/pr-4 on first/last cells
+EmptyRow       centered "No … match your search." row
 ```
+
+Desktop renders a `<Table>`; mobile renders a `divide-y` list **inside the same `DataCard`**. "Show more" pagination (`shared/ShowMore.tsx`) sits in the card footer. Search inputs use `shared/SearchInput.tsx`.
 
 ### Forms
 
-**Field Layout:**
-- Use `FieldGroup` + `Field` + `FieldLabel` for all form layouts
-- Use `FieldSet` + `FieldLegend` for grouped options
-- Stack fields vertically on mobile, 2-column grid on desktop for short forms
-- Always show validation errors below the field in `text-destructive`
+- Use shadcn `Form` + `FormField` + `FormItem` + `FormLabel` + `FormMessage`
+- Auth inputs are `h-10`; primary submit buttons are `size="lg"` and full width
+- Checkbox options render as bordered rows with a `FormDescription` explaining the option
+- Server errors use `FormError` (`components/auth/AuthHeader.tsx`): bordered, tinted destructive box with `role="alert"`
+- With zod 4, forms using `z.coerce` must type `useForm<z.input<S>, unknown, z.output<S>>`
 
-**Input Sizing:**
-- Default height: 40px (h-10)
-- Comfortable touch targets on mobile: minimum 44px
+**Transaction form:** a segmented control (`bg-muted p-1`, active segment `bg-card shadow-sm`) toggles Stock out / Stock in; quantity uses − / + stepper buttons around a centered numeric input.
 
-### ThemeToggle
+### Dialogs
 
-`components/layout/ThemeToggle.tsx` — ghost icon button placed in the header (`ml-auto`).
-
-- Uses `useTheme()` from `next-themes`
-- Shows `Moon` icon in light mode, `Sun` icon in dark mode (both `h-4 w-4`)
-- Renders `null` until mounted to avoid hydration mismatch
-- `aria-label="Toggle theme"` for accessibility
-- Only visible in the protected layout header
+Product dialogs put Cancel / Submit in a muted footer bar (`border-t bg-muted/40`) bleeding to the dialog edges.
 
 ### Buttons
 
 **Hierarchy:**
-1. `default` - Primary actions (Save, Add, Submit)
-2. `secondary` - Secondary actions (Cancel, Back)
-3. `outline` - Tertiary actions (Edit, View details)
-4. `ghost` - Minimal actions (icon-only, table row actions)
-5. `destructive` - Dangerous actions (Delete, Remove)
+1. `default` - Primary actions (Save, Add, Record). Add `shadow-sm` for page-level CTAs
+2. `secondary` - Secondary actions; also the CTA on the solid-primary landing band
+3. `outline` - Tertiary actions (Back, Sign in on landing, stepper buttons)
+4. `ghost` - Icon-only and table row actions (`size="icon"`, `size-7`/`size-8`, muted until hover; delete hovers to `bg-destructive/10 text-destructive`)
+5. `destructive` - Stock out submit and delete confirmation
 
 **Sizing:**
-- `sm` - Table actions, compact spaces
+- `sm` - Header CTA, landing nav
 - `default` - Standard forms and dialogs
-- `lg` - Primary CTAs, mobile touch targets
+- `lg` - Auth submit, transaction submit, landing CTAs (`h-11 px-6`)
 
-### Tables
+### ThemeToggle
 
-**Desktop (640px+):**
-- Full table with sortable headers
-- Row hover state: `hover:bg-muted/50`
-- Sticky header on scroll
-- Actions column aligned right
+`components/layout/ThemeToggle.tsx` — ghost `icon-sm` button in the header. Uses `resolvedTheme` so it works when the preference is "system". Renders a same-size placeholder until mounted to avoid hydration mismatch and layout shift.
 
-**Mobile (<640px):**
-- Transform to card-based list
-- Each row becomes a stacked card
-- Key info (product, quantity) prominent
-- Secondary info (date, type) below
+### Panel (`shared/Panel.tsx`)
 
----
+Dashboard widget: `rounded-xl border bg-card shadow-xs`, header row (`border-b px-5 py-4`, `text-sm` title, `text-xs` description, optional right-aligned action such as "View all →"), body is usually a `divide-y` list with `px-5 py-3` rows. Chart cards use the same header proportions.
 
+### Underline tabs (`shared/UnderlineTabs.tsx`)
+
+Page-level tabs: full-width `border-b` list, triggers with a 2px `border-primary` underline when active and a `TabCount` pill. Use the default pill `Tabs` only for small in-card toggles.
+
+### Record transaction dialog
+
+`components/record/RecordTransactionProvider.tsx` mounts one dialog for the whole app. Open it with `useRecordTransaction().openRecord({ productId?, type? })` or the `RecordButton` component. Header has a glow and a Zap icon chip; the body is `TransactionForm`. On success it closes and calls `router.refresh()`.
+
+### Command menu
+
+`components/layout/CommandMenu.tsx` — ⌘K / Ctrl+K opens a `CommandDialog` with: Record transaction, per-product quick log ("Take a Pepsi Max", disabled when out of stock; "Restock …" appears once you type), navigation (from `layout/nav.ts`) and theme commands. The header shows a search-style trigger on md+ and an icon button on mobile.
+
+### User menu
+
+`components/layout/UserMenu.tsx` — sidebar footer dropdown with gradient initials avatar, Settings link, Theme submenu and Sign out.
 ## Navigation Structure
 
-### Sidebar (Desktop)
+All nav items are defined once in `components/layout/nav.ts` (`mainNav`, `settingsNav`) and consumed by the sidebar, mobile nav, breadcrumb and command menu.
+
+### Sidebar (Desktop, `variant="inset"`)
 
 ```
-┌──────────────────┐
-│ [Logo] Partycool │
-├──────────────────┤
-│ Home             │  <- Active state: bg-primary/10, text-primary
-│ Dashboard        │
-│ Products         │
-│ Alerts           │
-│ Activity         │
-├──────────────────┤
-│ Settings         │
-│ [User] Logout    │
-└──────────────────┘
-
-Width: 240px (w-60)
-Collapsible to: 64px (icons only)
+┌──────────────────────┐
+│ [❄] Partycooler BETA │
+│                      │
+│ WORKSPACE            │
+│ ▦ Overview           │  <- Active: bg-sidebar-accent + ring + shadow-xs, icon text-primary
+│ ◫ Inventory      (2) │  <- red badge = products at/below reorder level
+│ ∿ Activity           │
+│ ACCOUNT              │
+│ ⚙ Settings           │
+│                      │
+│ ┌ New: MCP server ┐  │  <- promo card with brand glow
+│ └─────────────────┘  │  <- links to Settings → Integrations
+│ (TW) Tobias  ⇅       │  <- UserMenu dropdown
+└──────────────────────┘
 ```
 
 ### Bottom Nav (Mobile)
 
 ```
-┌─────┬─────┬─────┬─────┬─────┐
-│ 🏠  │ 📦  │ ➕  │ 📊  │ ⚙️  │
-│Home │Prod │ Add │Stats│More │
-└─────┴─────┴─────┴─────┴─────┘
-
-- Fixed to bottom
-- 5 items maximum
-- Active state: text-primary
-- "Add" action can be prominent (larger, primary color)
+╭─────────────────────────────────╮
+│  ▦       ◫      [ + ]    ∿     ⚙   │   floating, inset-x-3 bottom-3, rounded-2xl,
+│ Overv  Invent (Record) Activ  Sett │   bg-background/85 backdrop-blur-xl
+╰─────────────────────────────────╯
 ```
 
----
+- The centered primary "+" opens the global Record transaction dialog
+- Active state: `text-primary`
+- Page content reserves `pb-28` on mobile so nothing hides under the bar
 
+### Page anatomy
+
+| Page | Layout |
+|------|--------|
+| Overview | `PageHeader` (greeting + Record CTA) → 4 KPI `StatCard`s → `lg:grid-cols-3`: trend chart (span 2) + Needs restock `Panel` → Recent activity `Panel` (span 2) + Top drinks `Panel` |
+| Inventory | `PageHeader` (+ Add product) → 4 `StatCard`s → `InventoryTable` (`DataCard` with toolbar: status segmented filter with counts, category select, search) |
+| Activity | `PageHeader` → period `StatCard`s → 30-day chart → `UnderlineTabs` (All activity · My transactions · My summary · Team) |
+| Settings | Two-column rows: description left, card right (Profile, Password, Integrations) |
+
+Page sections stack with `space-y-6`; widget grids use `gap-6`, KPI grids `gap-4`.
+
+### Public pages
+
+- `/` (signed out): marketing landing — sticky translucent nav, grid + glow hero, `ProductPreview` mock, feature grid, how-it-works, MCP section, CTA band, footer
+- `/auth/*`: split screen — form column left (logo, `AuthHeader`, form, `AuthFooter`), brand panel right (grid + glow, value props, `ProductPreview`); brand panel hidden below `lg`
+- `/oauth/consent`: centered card on grid + glow background, showing client ⇄ Partycooler marks
 ## Responsive Breakpoints
 
 | Breakpoint | Width | Target |
@@ -306,8 +362,9 @@ Charts should answer questions at a glance, not require analysis.
 Colors:
 - Ingress (stock in): Success green
 - Egress (stock out): Destructive red  
-- Neutral data: Primary blue
-- Grid lines: Muted, dashed
+- Neutral data: Primary indigo (`--chart-1`)
+- Grid lines: `var(--border)`, dashed 4 4
+- Bars: rounded top corners (4–6px), 0.9 opacity
 
 Labels:
 - Axis labels: text-sm, text-muted-foreground
@@ -469,48 +526,40 @@ Every list and data view needs an empty state.
 
 ## Design Tokens Summary
 
+See `app/globals.css` for the source of truth. Key values (light mode):
+
 ```css
-/* globals.css - Core tokens */
-@theme inline {
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
-  
-  --radius: 0.5rem;
-  
-  /* Light mode palette */
-  --background: 210 20% 98%;
-  --foreground: 210 25% 10%;
-  --card: 0 0% 100%;
-  --card-foreground: 210 25% 10%;
-  --primary: 210 60% 45%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 210 15% 92%;
-  --secondary-foreground: 210 25% 25%;
-  --muted: 210 15% 92%;
-  --muted-foreground: 210 15% 45%;
-  --accent: 210 15% 92%;
-  --accent-foreground: 210 25% 25%;
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 210 15% 85%;
-  --input: 210 15% 85%;
-  --ring: 210 60% 45%;
-  
-  /* Semantic additions */
-  --success: 142 76% 36%;
-  --success-foreground: 0 0% 100%;
-  --warning: 38 92% 50%;
-  --warning-foreground: 0 0% 0%;
+:root {
+  --radius: 0.75rem;                       /* rounded-lg = 12px, rounded-xl = 16px */
+  --background: oklch(0.985 0.002 264);
+  --foreground: oklch(0.21 0.02 265);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.55 0.22 275);         /* indigo */
+  --muted-foreground: oklch(0.54 0.02 265);
+  --border: oklch(0.92 0.006 264);
+  --success: oklch(0.6 0.15 158);
+  --destructive: oklch(0.6 0.21 22);
+  --warning: oklch(0.75 0.16 70);
+  --brand-glow: oklch(0.55 0.22 275 / 0.18);
 }
 ```
 
----
+### Utility classes (`@layer utilities`)
 
+| Class | Effect |
+|-------|--------|
+| `.bg-grid` | 44px hairline grid using `--border` |
+| `.bg-glow` | Radial brand glow anchored to the top of the element |
+| `.mask-fade-b` | Fades an element out towards the bottom (use with `.bg-grid`) |
+| `.text-gradient` | Foreground → transparent vertical text gradient for headlines |
+| `.text-brand-gradient` | Primary → magenta horizontal text gradient (hero accent only) |
 ## Quick Reference Checklist
 
 Before shipping any component, verify:
 
-- [ ] Maximum 5 colors used
+- [ ] Uses shared primitives (`PageHeader`, `Panel`, `StatCard`, `StatusPill`, `DataCard`) where applicable
+- [ ] Looks right in both light and dark mode
+- [ ] Gradients only where the Color Usage Rules allow
 - [ ] Maximum 2 font families
 - [ ] Flexbox used (not floats/absolute unless necessary)
 - [ ] Responsive at all breakpoints

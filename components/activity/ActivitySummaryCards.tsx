@@ -1,75 +1,56 @@
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, TrendingUp, TrendingDown, Minus } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import type { ActivitySummary } from '@/lib/types'
+import { ArrowDownToLine, ArrowUpFromLine, CalendarClock, CalendarDays, CalendarRange, TrendingUp, TrendingDown, Minus } from 'lucide-react'
+import { StatCard } from '@/components/shared/StatCard'
+import { cn } from '@/lib/utils'
+import type { Period, PeriodTotal } from '@/lib/types'
 
-interface ActivitySummaryCardsProps {
-  daily: ActivitySummary
-  weekly: ActivitySummary
-  monthly: ActivitySummary
+const PERIODS: Record<Period, { label: string; icon: typeof CalendarDays }> = {
+  daily: { label: 'Last 24 hours', icon: CalendarClock },
+  weekly: { label: 'Last 7 days', icon: CalendarDays },
+  monthly: { label: 'Last 30 days', icon: CalendarRange },
 }
 
-function SummaryCard({ summary }: { summary: ActivitySummary }) {
-  const labels: Record<ActivitySummary['period'], string> = {
-    daily: 'Last 24 hours',
-    weekly: 'Last 7 days',
-    monthly: 'Last 30 days',
-  }
-
-  const NetIcon =
-    summary.netChange > 0 ? TrendingUp :
-    summary.netChange < 0 ? TrendingDown : Minus
-
-  const netColor =
-    summary.netChange > 0 ? 'text-[var(--color-success)]' :
-    summary.netChange < 0 ? 'text-destructive' : 'text-muted-foreground'
+function SummaryCard({ total }: { total: PeriodTotal }) {
+  const { label, icon } = PERIODS[total.period]
+  // Adjustments remove stock too, so they count towards "out".
+  const out = total.taken + total.adjusted
+  const net = total.stockedIn - out
+  const NetIcon = net > 0 ? TrendingUp : net < 0 ? TrendingDown : Minus
+  const netTone =
+    net > 0 ? 'bg-success/10 text-success' : net < 0 ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground'
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
-          {labels[summary.period]}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <ArrowDownToLine className="h-3.5 w-3.5 text-[var(--color-success)]" />
-            Stock in
-          </span>
-          <span className="tabular-nums font-medium text-[var(--color-success)]">
-            +{summary.totalIngress}
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <ArrowUpFromLine className="h-3.5 w-3.5 text-destructive" />
-            Stock out
-          </span>
-          <span className="tabular-nums font-medium text-destructive">
-            -{summary.totalEgress}
-          </span>
-        </div>
-        <div className="border-t pt-3 flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            {summary.transactionCount} transactions
-          </span>
-          <span className={`flex items-center gap-1 tabular-nums font-semibold ${netColor}`}>
-            <NetIcon className="h-3.5 w-3.5" />
-            {summary.netChange > 0 ? '+' : ''}{summary.netChange}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+    <StatCard
+      label={label}
+      icon={icon}
+      value={
+        <span className="flex items-baseline gap-2">
+          {total.transactionCount}
+          <span className="text-sm font-normal text-muted-foreground">transactions</span>
+        </span>
+      }
+    >
+      <div className="mt-4 flex items-center gap-3 border-t pt-3 text-sm">
+        <span className="inline-flex items-center gap-1 tabular-nums font-medium text-success">
+          <ArrowDownToLine className="size-3.5" />+{total.stockedIn}
+        </span>
+        <span className="inline-flex items-center gap-1 tabular-nums font-medium text-destructive">
+          <ArrowUpFromLine className="size-3.5" />-{out}
+        </span>
+        <span className={cn('ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums', netTone)}>
+          <NetIcon className="size-3" />
+          {net > 0 ? '+' : ''}{net} net
+        </span>
+      </div>
+    </StatCard>
   )
 }
 
-export function ActivitySummaryCards({ daily, weekly, monthly }: ActivitySummaryCardsProps) {
+export function ActivitySummaryCards({ totals }: { totals: Record<Period, PeriodTotal> }) {
   return (
     <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
-      <SummaryCard summary={daily} />
-      <SummaryCard summary={weekly} />
-      <SummaryCard summary={monthly} />
+      <SummaryCard total={totals.daily} />
+      <SummaryCard total={totals.weekly} />
+      <SummaryCard total={totals.monthly} />
     </div>
   )
 }

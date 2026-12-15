@@ -1,63 +1,64 @@
-import { getProducts } from '@/lib/actions/products'
-import { getInventoryStatus, getUserTransactions } from '@/lib/actions/transactions'
-import { getUserProductSummaries } from '@/lib/actions/user-summary'
-import { TransactionForm } from '@/components/inventory/TransactionForm'
-import { ProductStockList } from '@/components/dashboard/ProductStockList'
-import { UserProductSummaryTable } from '@/components/my-activity/UserProductSummaryTable'
-import { MyTransactionsList } from '@/components/my-activity/MyTransactionsList'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { getProductStock } from '@/lib/data/products'
+import { getRecentTransactions } from '@/lib/data/transactions'
+import { getDailyTotals, getMyContributions, getPeriodTotals } from '@/lib/data/insights'
+import { getCurrentProfile } from '@/lib/data/session'
+import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { RecordButton } from '@/components/record/RecordButton'
+import { KpiCards } from '@/components/overview/KpiCards'
+import { TransactionTrendChart } from '@/components/overview/TransactionTrendChart'
+import { RestockList } from '@/components/overview/RestockList'
+import { RecentActivity } from '@/components/overview/RecentActivity'
+import { TopDrinks } from '@/components/overview/TopDrinks'
 
-export default async function HomePage() {
-  const [products, inventoryStatus, productSummaries, myTransactions] = await Promise.all([
-    getProducts(),
-    getInventoryStatus(),
-    getUserProductSummaries(),
-    getUserTransactions(),
+export const metadata: Metadata = { title: 'Overview' }
+
+export default async function OverviewPage() {
+  const [stock, periods, trend, recent, myContributions, profile] = await Promise.all([
+    getProductStock(),
+    getPeriodTotals(),
+    getDailyTotals(14),
+    getRecentTransactions(8),
+    getMyContributions(),
+    getCurrentProfile(),
   ])
+
+  const firstName = profile?.name?.trim().split(/\s+/)[0]
+  const stats = {
+    totalProducts: stock.length,
+    totalItems: stock.reduce((sum, p) => sum + Math.max(0, p.quantity), 0),
+    lowStockCount: stock.filter((p) => p.stock_status !== 'ok').length,
+    recentTransactions: periods.weekly.transactionCount,
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Home</h2>
-        <p className="text-muted-foreground">Record transactions and view your activity</p>
+      <PageHeader
+        eyebrow="Overview"
+        title={firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
+        description="Here's what's happening in the fridge today."
+        actions={
+          <>
+            <Button variant="outline" asChild className="hidden sm:inline-flex">
+              <Link href="/protected/inventory">View inventory</Link>
+            </Button>
+            <RecordButton className="shadow-sm" />
+          </>
+        }
+      />
+
+      <KpiCards stats={stats} />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2"><TransactionTrendChart data={trend} /></div>
+        <div className="min-w-0"><RestockList items={stock} /></div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        {/* Left: stock list + activity summary */}
-        <div className="space-y-6 min-w-0">
-          <div>
-            <h3 className="text-base font-semibold mb-3">Current stock</h3>
-            <ProductStockList products={products} inventoryStatus={inventoryStatus} />
-          </div>
-
-          <div>
-            <h3 className="text-base font-semibold mb-3">My activity summary</h3>
-            <UserProductSummaryTable summaries={productSummaries} />
-          </div>
-
-          <div>
-            <h3 className="text-base font-semibold mb-3">My transactions</h3>
-            <MyTransactionsList transactions={myTransactions} />
-          </div>
-        </div>
-
-        {/* Right: transaction form (sticky) */}
-        <div className="order-first lg:order-last lg:sticky lg:top-4 lg:self-start">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Record transaction</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {products.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Add products first before recording transactions.
-                </p>
-              ) : (
-                <TransactionForm products={products} inventoryStatus={inventoryStatus} />
-              )}
-            </CardContent>
-          </Card>
-        </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2"><RecentActivity transactions={recent} /></div>
+        <div className="min-w-0"><TopDrinks contributions={myContributions} /></div>
       </div>
     </div>
   )

@@ -39,8 +39,8 @@ export function DeleteTransactionButton({ id, productName }: DeleteTransactionBu
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive">
-          <Trash2 className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+          <Trash2 className="size-3.5" />
           <span className="sr-only">Delete transaction{productName ? ` for ${productName}` : ''}</span>
         </Button>
       </AlertDialogTrigger>
@@ -58,9 +58,9 @@ export function DeleteTransactionButton({ id, productName }: DeleteTransactionBu
           <AlertDialogAction
             onClick={handleDelete}
             disabled={loading}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            className="bg-destructive text-white hover:bg-destructive/90"
           >
-            {loading ? 'Deleting...' : 'Delete'}
+            {loading ? 'Deleting…' : 'Delete'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

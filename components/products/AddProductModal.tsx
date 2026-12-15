@@ -32,8 +32,8 @@ export function AddProductModal() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <Plus className="h-4 w-4 mr-2" />
+        <Button className="shadow-sm">
+          <Plus />
           Add product
         </Button>
       </DialogTrigger>

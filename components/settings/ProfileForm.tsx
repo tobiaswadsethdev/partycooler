@@ -56,9 +56,11 @@ export function ProfileForm({ defaultName, email }: ProfileFormProps) {
             </FormItem>
           )}
         />
-        <div>
-          <p className="text-sm font-medium mb-1.5">Email</p>
-          <p className="text-sm text-muted-foreground">{email}</p>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Email</p>
+          <div className="flex h-9 items-center rounded-md border bg-muted/50 px-3 text-sm text-muted-foreground">
+            {email}
+          </div>
         </div>
         <Button type="submit" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? 'Saving...' : 'Save changes'}

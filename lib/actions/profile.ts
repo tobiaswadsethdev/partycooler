@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
-import type { Profile } from '@/lib/types'
+import { getCurrentUser } from '@/lib/data/session'
+import type { ActionResult } from '@/lib/actions/result'
 
 const profileSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -24,42 +25,23 @@ const changePasswordSchema = z
 
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>
 
-export type ActionResult =
-  | { success: true }
-  | { success: false; error: string }
-
-export async function getProfile(): Promise<Profile | null> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null
-
-  const { data } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single()
-
-  return data ?? null
-}
-
 export async function updateProfile(values: ProfileFormValues): Promise<ActionResult> {
   const parsed = profileSchema.safeParse(values)
   if (!parsed.success) {
-    return { success: false, error: parsed.error.errors[0].message }
+    return { success: false, error: parsed.error.issues[0].message }
   }
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
+  const supabase = await createClient()
   const { error } = await supabase
     .from('profiles')
-    .update({ name: parsed.data.name, updated_at: new Date().toISOString() })
+    .update({ name: parsed.data.name.trim() })
     .eq('id', user.id)
 
   if (error) return { success: false, error: error.message }
 
-  revalidatePath('/protected/settings')
   revalidatePath('/protected', 'layout')
   return { success: true }
 }
@@ -67,12 +49,13 @@ export async function updateProfile(values: ProfileFormValues): Promise<ActionRe
 export async function changePassword(values: ChangePasswordValues): Promise<ActionResult> {
   const parsed = changePasswordSchema.safeParse(values)
   if (!parsed.success) {
-    return { success: false, error: parsed.error.errors[0].message }
+    return { success: false, error: parsed.error.issues[0].message }
   }
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
   if (!user || !user.email) return { success: false, error: 'Not authenticated' }
+
+  const supabase = await createClient()
 
   // Verify current password by attempting to sign in
   const { error: signInError } = await supabase.auth.signInWithPassword({

@@ -1,13 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
 import { createMcpHandler, withMcpAuth } from 'mcp-handler'
-import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
+import type { AuthInfo } from '@modelcontextprotocol/server'
 import { registerPartycoolerTools } from '@/lib/mcp/tools'
 
-const handler = createMcpHandler(
-  (server) => registerPartycoolerTools(server),
-  {},
-  { basePath: '/api/mcp', maxDuration: 60 }
-)
+export const maxDuration = 60
+
+const handler = createMcpHandler((server) => registerPartycoolerTools(server))
 
 // Bearer tokens are Supabase access tokens issued through the OAuth 2.1 flow
 // (Supabase Auth is the authorization server). Verified per request; the

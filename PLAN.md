@@ -478,7 +478,7 @@ CREATE POLICY "activity_insert_own" ON activity_logs FOR INSERT WITH CHECK (auth
 - [x] **18.4** Add `app/oauth/consent/page.tsx` — consent page for Supabase's OAuth server (`getAuthorizationDetails` / `approveAuthorization` / `denyAuthorization`); redirects unauthenticated users to login and back
 - [x] **18.5** Support a safe relative `?next=` return path on `/auth/login` so the consent flow survives a login round-trip
 
-**Note:** Requires enabling the OAuth 2.1 server in the Supabase dashboard (Authentication → OAuth Server) with authorization URL path `/oauth/consent`. MCP clients self-register via dynamic client registration; no per-user config or credentials. User/drink matching runs in application code against full table fetches — tables are small and this avoids `.or()` filter-injection quirks. `@modelcontextprotocol/sdk` is pinned to 1.26.0 (exact peer dependency of `mcp-handler` 1.x).
+**Note:** Requires enabling the OAuth 2.1 server in the Supabase dashboard (Authentication → OAuth Server) with authorization URL path `/oauth/consent`. MCP clients self-register via dynamic client registration; no per-user config or credentials. User/drink matching runs in application code against full table fetches — tables are small and this avoids `.or()` filter-injection quirks. `@modelcontextprotocol/sdk` is pinned to 1.26.0 (exact peer dependency of `mcp-handler` 1.x). *Superseded in Phase 20:* migrated to `mcp-handler` 2.x + `@modelcontextprotocol/server` v2 to resolve security advisories.
 
 ---
 
@@ -491,6 +491,90 @@ CREATE POLICY "activity_insert_own" ON activity_logs FOR INSERT WITH CHECK (auth
 - [x] **19.3** Update `lib/actions/products.ts` — map SQLSTATE `23505` to "A product with that name already exists" in `createProduct` and `updateProduct`, so the new index doesn't surface a raw constraint violation in the Add/Edit Product modal
 
 **Note:** Ordering is dictated by the triggers. `update_inventory_status()` recomputes only `COALESCE(NEW.product_id, OLD.product_id)`, so re-pointing transactions refreshes the keeper's `inventory_status` — giving it the combined stock — while leaving each duplicate's status row stale; those are cleaned up by `ON DELETE CASCADE`, which is why the product delete comes last. `log_inventory_transaction()` fires on INSERT only, so re-pointing creates no spurious log rows, but it also means the stale `details.product_id` must be rewritten explicitly (JSONB, no FK). The SQL Editor is required rather than a Node script: `inventory_transactions` and `activity_logs` have no UPDATE policy, so the re-pointing affects zero rows under a publishable-key session. The merge is not reversible — the file opens with a preview query to run first.
+
+---
+
+### Phase 20: SaaS UI Redesign & Dependency Upgrades
+
+**Goal:** Make Partycooler look and feel like a professional SaaS product — new visual language, consolidated information architecture, and a fully patched dependency tree.
+
+**Design system**
+- [x] **20.1** New tokens in `app/globals.css` — indigo brand on cool zinc neutrals (light + dark), `--brand-glow`, 12px radius, Geist via `next/font` CSS variables; utilities `.bg-grid`, `.bg-glow`, `.mask-fade-b`, `.text-gradient`, `.text-brand-gradient`
+- [x] **20.2** Shared primitives in `components/shared/` — `PageHeader`, `Panel`, `StatCard`, `StatusPill`, `DataTable` (`DataCard`, `headRowClass`, `bodyRowClass`, `EmptyRow`), `SearchInput`, `ShowMore`, `UnderlineTabs`, `TransactionType` (label/tone/icon/sign per type)
+- [x] **20.3** Brand mark (`components/brand/Logo.tsx`)
+
+**App shell**
+- [x] **20.4** Inset sidebar with grouped nav, low-stock badge on Inventory, MCP promo card, `UserMenu` dropdown (settings, theme, sign out); nav defined once in `components/layout/nav.ts`
+- [x] **20.5** Sticky translucent header with breadcrumb, ⌘K `CommandMenu` (navigation, theme, record, per-product quick log/restock) and Record button
+- [x] **20.6** Floating mobile bottom nav with a central Record button
+- [x] **20.7** Global record dialog — `RecordTransactionProvider` in the protected layout (fetches products + stock), `useRecordTransaction().openRecord({ productId, type })`, `RecordButton`; `TransactionForm` redesigned with a segmented type control and quantity stepper
+
+**Information architecture (consolidated)**
+- [x] **20.8** Overview (`/protected/home`) replaces Home + Dashboard — KPI cards, 14-day trend, Needs restock (inline restock), Recent activity feed, Your top drinks
+- [x] **20.9** Inventory (`/protected/inventory`) replaces Products + the Home stock list — `InventoryTable` with status filter tabs (with counts), category filter, search, stock bars, inline restock/edit/delete; KPI strip
+- [x] **20.10** Activity — summaries + chart, then underline tabs: All activity · My transactions · My summary · Team
+- [x] **20.11** Settings — two-column rows; new Integrations row with copyable MCP URL
+- [x] **20.12** Redirects `/protected/dashboard` → `/protected/home` and `/protected/products` → `/protected/inventory` (`next.config.mjs`); server actions now `revalidatePath('/protected', 'layout')` so the sidebar badge and record dialog refresh too
+
+**Public pages**
+- [x] **20.13** Marketing landing at `/` for signed-out visitors (hero, product preview, features, how it works, MCP, CTA)
+- [x] **20.14** Split-screen auth layout with brand panel; restyled sign-up success, auth error and OAuth consent pages
+
+**Dependencies**
+- [x] **20.15** Upgrade Next 16.5, React 19.3, all Radix primitives, Supabase JS/SSR, Tailwind 4.3, date-fns, react-hook-form, etc.; `npm audit` → 0 vulnerabilities (was 20, incl. 3 critical)
+- [x] **20.16** zod 4 + `@hookform/resolvers` 5 — `parsed.error.errors` → `.issues`; forms with `z.coerce` typed as `useForm<z.input, unknown, z.output>`
+- [x] **20.17** `mcp-handler` 2 + `@modelcontextprotocol/server` v2 (replaces `@modelcontextprotocol/sdk`) — `inputSchema` takes `z.object(...)`, auth via `ctx.http?.authInfo`, `maxDuration` moved to a route segment export
+
+**Notes:** The remaining majors (recharts 3, lucide-react 1, sonner 2, @vercel/analytics 2, TypeScript 7, @types/node 26, @hookform/resolvers 7) were upgraded in Phase 21. Type-only fixes for Supabase join inference (`as unknown as`) in `lib/actions/dashboard.ts` and `user-summary.ts` make `tsc --noEmit` pass cleanly (builds still set `ignoreBuildErrors`). Activity-log adjustments now display with a `-` sign and an amber "Adjustment" pill. The legacy MCP HTTP+SSE transport is no longer served by `mcp-handler` 2.
+
+---
+
+### Phase 21: DB Layer Cleanup & Remaining Upgrades
+
+**Goal:** Put the schema under version control, fix the data bugs it had accumulated, push aggregation into Postgres, give the app a typed, server-only data layer — and make pant attribution consistent.
+
+**Migrations (Supabase CLI)**
+- [x] **21.1** `supabase/` project (`config.jsonc` with the OAuth server + dynamic registration enabled, `seed.sql` with demo users and 30 days of history); npm scripts `db:start`, `db:reset`, `db:push`, `db:types`
+- [x] **21.2** `20260325000000_baseline.sql` — consolidates the old `scripts/schema.sql` and every one-off script into the actual production state (including its flaws); existing databases mark it applied with `supabase migration repair`
+- [x] **21.3** `20261215120000_db_layer_cleanup.sql`, fixing:
+  - leftover `alerts` table + trigger (never dropped in Phase 5's removal) — its `UNIQUE (product_id, alert_type, is_resolved)` made the *second* restock of any product that had gone low twice fail with 23505 (reproduced on the baseline)
+  - `log_inventory_transaction()` overwritten by the pant migration — adjustments logged as `stock_out`, notes dropped; existing log rows repaired
+  - `activity_insert_any` let any user forge activity-log rows for anyone — dropped
+  - `TIMESTAMP` → `TIMESTAMPTZ` (browsers parsed the old values as local time)
+  - `ON DELETE CASCADE` from users → products → everyone's transactions — now `SET NULL`, history and stock survive
+  - `transaction_type` TEXT + nullable CHECK → `NOT NULL` enum; `stock_status` enum; `reorder_threshold`/`current_quantity` NOT NULL; non-empty names; notes ≤ 500
+  - `paid_by_pant` restricted to ingress by CHECK
+  - `updated_at` triggers, `profiles.email` sync from `auth.users`, status row created with each product, stock recompute handles re-pointed rows
+  - deletions logged as `transaction_deleted` (attributed to the deleter)
+  - RLS policies scoped `TO authenticated` with `(SELECT auth.uid())`; product inserts must be attributed to the caller
+  - read models: `product_stock` view, `contribution_totals` view, `transaction_daily_totals()` and `transaction_period_totals()` (all security-invoker)
+- [x] **21.4** Verified locally: fresh reset, upgrade from a populated baseline, RLS as `authenticated`/`anon`, user and product deletion, email sync
+
+**App data layer**
+- [x] **21.5** Generated `lib/supabase/database.types.ts`; typed browser/server/MCP clients; domain types in `lib/types` derived from it
+- [x] **21.6** Reads moved out of `'use server'` files (which made them public RPC endpoints) into `lib/data/` — `server-only`, request-cached (`getCurrentUser`, `getCurrentProfile`, `getProductStock`), errors thrown to the error boundary instead of silently returning `[]`
+- [x] **21.7** Aggregations moved to SQL — the team matrix and "My summary" previously fetched *every* transaction ever and would silently truncate at PostgREST's 1000-row cap
+- [x] **21.8** Server Actions are mutations only (`lib/actions/{products,transactions,profile}.ts`, shared `ActionResult`); `deleteTransaction` relies on RLS; manual `updated_at` writes removed; removed unused `createAdjustment`
+- [x] **21.9** Activity "All activity" reads transactions directly (product/recorder joins, reliable notes + pant, deleted rows disappear) — `ActivityLog` and `MyTransactionsList` merged into `TransactionsTable`
+- [x] **21.10** MCP `list_drinks` / `consume_drink` read `product_stock` (list shows low/out markers)
+
+**Pant attribution**
+- [x] **21.11** Pant-paid restocks count towards a "Pant" contributor everywhere: team matrix row (plus "Former member" row for deleted accounts and a net-stock-change footer), excluded from "My summary" and "Top drinks", "Pant · recorded by …" with a Pant pill in transaction lists (`lib/attribution.ts`)
+
+**Dependencies**
+- [x] **21.12** Removed 31 unused shadcn components, a second (unused) toast system, `styles/globals.css`, and 22 unused packages (incl. react-day-picker, react-resizable-panels, embla, vaul, input-otp, autoprefixer)
+- [x] **21.13** Upgraded recharts 3 (`chart.tsx` ported to `TooltipContentProps`/`DefaultLegendContentProps`; legends keep render order), lucide-react 1, sonner 2, @vercel/analytics 2, TypeScript 7, @types/node 26, @hookform/resolvers 7; `npm outdated` empty, `npm audit` clean
+
+**Verified against production (read-only)**
+- [x] **21.15** Schema dump of the linked project diffed against the baseline: production has **no** `alerts` table (dropped by hand at some point — the restock failure only affects databases built from the April schema) and still has the permissive **`transactions_insert_any`** policy (the Aug 28 insert-own fix was never applied). Baseline corrected to match; the only remaining diff is formatting and Supabase's platform-managed `rls_auto_enable` event trigger
+- [x] **21.16** Cleanup migration now drops `transactions_insert_any` (permissive policies are OR'ed — without this the hole would have survived). Proven on the production-shaped baseline: cross-user insert accepted before, rejected after
+- [x] **21.17** `REVOKE EXECUTE` on our `SECURITY DEFINER` trigger functions from `anon`/`authenticated` (Supabase advisor: callable via `/rpc`); triggers verified to still fire. Advisor warnings: 22 on production → 2 after the migration (the intentional shared-catalog product update/delete policies)
+- [x] **21.18** Read-only data pre-flight on production: no rows violate the new constraints; 15 adjustment log rows mislabeled as `stock_out` (repaired by the migration); 780 transactions (bug 6 would have hit at 1,000)
+
+**Team matrix readability**
+- [x] **21.14** Heat-table redesign — Net balance / Taken / Stocked in toggle, validated indigo↔orange diverging tint (sqrt scale, values in text ink), per-cell tooltips with the in/out breakdown, scale legend, rows sorted by metric with Pant/former grouped below, columns by activity. Matrix data now carries `stockedIn`/`taken`/`net` per cell. Verified against 1,612 transactions: the UI matches SQL (the old client-side aggregation would have truncated at 1,000 rows)
+
+**Notes:** `scripts/` is gone — everything in it is in the baseline migration (and git history). `merge-duplicate-products.sql` was dropped because the unique index makes duplicates impossible. Verified end-to-end against the local stack: login, ⌘K quick log (fixed: command values didn't contain the visible "Take a …" text), delete, team tab (fixed: server component imported a helper from a client module), and the MCP endpoint with a real OAuth access token.
 
 ---
 
@@ -670,14 +754,15 @@ export interface ActivitySummary {
 
 | Route | Page | Description |
 |-------|------|-------------|
-| `/` | Landing | Redirect to dashboard or login |
+| `/` | Landing | Marketing page (signed out) / redirect to Overview (signed in) |
 | `/auth/login` | Login | Email/password login |
 | `/auth/sign-up` | Sign Up | User registration |
-| `/protected/home` | Home | Record transactions, current stock list, my activity summary |
-| `/protected/dashboard` | Dashboard | Main overview with charts |
-| `/protected/products` | Products | Product catalog management |
-| `/protected/activity` | Activity | Historical summaries, logs, and team activity cross-table |
-| `/protected/settings` | Settings | Profile name management |
+| `/protected/home` | Overview | KPIs, trend chart, needs restock, recent activity, top drinks |
+| `/protected/inventory` | Inventory | Stock levels + product catalog management |
+| `/protected/activity` | Activity | Summaries, chart; tabs for all activity, my transactions, my summary, team |
+| `/protected/settings` | Settings | Profile, password, integrations (MCP) |
+
+Recording a transaction is a global dialog (header, mobile +, ⌘K, restock buttons) rather than a page section.
 
 ---
 

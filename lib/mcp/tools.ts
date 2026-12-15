@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
+import type { Database } from '@/lib/supabase/database.types'
 
 /**
  * Tool registrations for the Partycooler MCP server.
@@ -39,8 +40,8 @@ function textResult(message: string) {
 }
 
 /** Supabase client acting as the calling user (RLS applies to their token). */
-function userClient(accessToken: string): SupabaseClient {
-  return createClient(
+function userClient(accessToken: string): SupabaseClient<Database> {
+  return createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY!,
     {
@@ -70,16 +71,17 @@ export function registerPartycoolerTools(server: McpServer) {
         'attributed to them). Consumption can only be recorded for the signed-in user — there is no ' +
         'way to record it for someone else. The drink is matched case-insensitively by name; use ' +
         'list_drinks to see what is in stock.',
-      inputSchema: {
+      inputSchema: z.object({
         drink: z.string().min(1).describe('Name of the drink (product) that was consumed'),
         quantity: z.number().int().min(1).default(1).describe('How many were consumed (default 1)'),
-      },
+      }),
     },
-    async ({ drink, quantity }, extra) => {
-      const token = extra.authInfo?.token
+    async ({ drink, quantity }, ctx) => {
+      const authInfo = ctx.http?.authInfo
+      const token = authInfo?.token
       if (!token) return errorResult('Not authenticated')
 
-      const userId = callerUserId(extra.authInfo)
+      const userId = callerUserId(authInfo)
       if (!userId) return errorResult('Could not resolve your user identity from the access token.')
 
       const supabase = userClient(token)
@@ -118,14 +120,14 @@ export function registerPartycoolerTools(server: McpServer) {
       })
       if (insertError) return errorResult(`Failed to record consumption: ${insertError.message}`)
 
-      const { data: status } = await supabase
-        .from('inventory_status')
-        .select('current_quantity')
-        .eq('product_id', drinkMatch.match.id)
-        .single()
+      const { data: stock } = await supabase
+        .from('product_stock')
+        .select('quantity')
+        .eq('id', drinkMatch.match.id)
+        .maybeSingle()
 
       const who = consumer.name ?? consumer.email
-      const remaining = status ? ` ${status.current_quantity} left in stock.` : ''
+      const remaining = stock?.quantity != null ? ` ${stock.quantity} left in stock.` : ''
       return textResult(`Recorded ${quantity} x ${drinkMatch.match.name} consumed by ${who}.${remaining}`)
     }
   )
@@ -135,25 +137,25 @@ export function registerPartycoolerTools(server: McpServer) {
     {
       title: 'List drinks',
       description: 'List all drinks (products) with their current stock level.',
-      inputSchema: {},
+      inputSchema: z.object({}),
     },
-    async (_args, extra) => {
-      const token = extra.authInfo?.token
+    async (_args, ctx) => {
+      const token = ctx.http?.authInfo?.token
       if (!token) return errorResult('Not authenticated')
       const supabase = userClient(token)
 
       const { data, error } = await supabase
-        .from('inventory_status')
-        .select('current_quantity, product:products(name, category)')
-        .order('last_updated', { ascending: false })
+        .from('product_stock')
+        .select('name, category, quantity, stock_status')
+        .order('name')
       if (error) return errorResult(`Failed to load inventory: ${error.message}`)
 
       if (!data || data.length === 0) return textResult('No drinks in inventory.')
 
       const lines = data.map((row) => {
-        const product = Array.isArray(row.product) ? row.product[0] : row.product
-        const category = product?.category ? ` [${product.category}]` : ''
-        return `${product?.name ?? 'Unknown'}${category}: ${row.current_quantity}`
+        const category = row.category ? ` [${row.category}]` : ''
+        const status = row.stock_status === 'ok' ? '' : ` (${row.stock_status === 'out' ? 'out of stock' : 'low'})`
+        return `${row.name}${category}: ${row.quantity ?? 0}${status}`
       })
       return textResult(lines.join('\n'))
     }
