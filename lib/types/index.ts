@@ -1,76 +1,80 @@
-export interface Profile {
-  id: string
-  email: string
-  name: string
-  created_at: string
-  updated_at: string
-}
+// Domain types. Table/enum shapes come from the generated Supabase types
+// (`npm run db:types`); view rows are re-declared here because PostgREST
+// reports every view column as nullable.
+import type { Database } from '@/lib/supabase/database.types'
 
-export interface Product {
+type PublicSchema = Database['public']
+type Table<T extends keyof PublicSchema['Tables']> = PublicSchema['Tables'][T]['Row']
+
+export type TransactionType = PublicSchema['Enums']['transaction_type']
+export type StockStatus = PublicSchema['Enums']['stock_status']
+
+export type Profile = Table<'profiles'>
+export type Product = Table<'products'>
+export type InventoryTransaction = Table<'inventory_transactions'>
+
+/** Row of the `product_stock` view: a product with its live quantity. */
+export interface ProductStock {
   id: string
-  user_id: string
   name: string
   category: string | null
   reorder_threshold: number
-  created_at: string
-  updated_at: string
-}
-
-export interface InventoryTransaction {
-  id: string
-  user_id: string
-  product_id: string
-  transaction_type: 'ingress' | 'egress' | 'adjustment'
   quantity: number
-  notes?: string | null
-  paid_by_pant?: boolean
-  transaction_date: string
-  created_at: string
-  product?: Product
-  profile?: { name: string; email: string }
+  stock_status: StockStatus
 }
 
-export interface InventoryStatus {
-  id: string
-  product_id: string
-  current_quantity: number
-  last_updated: string
-  product?: Product
+/** A transaction with the product and the person who recorded it. */
+export interface TransactionWithRelations extends InventoryTransaction {
+  product: Pick<Product, 'id' | 'name' | 'category'> | null
+  recorder: Pick<Profile, 'id' | 'name' | 'email'> | null
 }
 
-export interface ActivityLog {
-  id: string
-  user_id: string
-  action: string
-  entity_type: string | null
-  entity_id: string | null
-  details: Record<string, unknown> | null
-  created_at: string
-  profile?: { name: string; email: string }
-  product?: { id: string; name: string }
+/** One point on a stock-in vs. stock-out chart. `egress` includes adjustments. */
+export interface ChartPoint {
+  date: string
+  ingress: number
+  egress: number
 }
 
-export interface DashboardStats {
-  totalProducts: number
-  totalItems: number
-  lowStockCount: number
-  recentTransactions: number
-}
+export type Period = 'daily' | 'weekly' | 'monthly'
 
-export interface ActivitySummary {
-  period: 'daily' | 'weekly' | 'monthly'
-  totalIngress: number
-  totalEgress: number
-  netChange: number
+export interface PeriodTotal {
+  period: Period
+  stockedIn: number
+  taken: number
+  adjusted: number
   transactionCount: number
 }
 
-export interface UserProductSummary {
-  product_id: string
-  product_name: string
+/** A person, the Pant pool, or a deleted account — anyone stock is attributed to. */
+export interface Contributor {
+  key: string
+  name: string
+  email: string | null
+  kind: 'user' | 'pant' | 'former'
+}
+
+export interface ContributionCell {
+  stockedIn: number
+  taken: number
+  /** stockedIn − taken */
+  net: number
+}
+
+export interface ContributionMatrix {
+  contributors: Contributor[]
+  products: Pick<Product, 'id' | 'name' | 'category'>[]
+  /** contributor key → product id → totals */
+  cells: Record<string, Record<string, ContributionCell>>
+}
+
+/** The current user's own totals for one product (excludes pant and adjustments). */
+export interface MyContribution {
+  productId: string
+  productName: string
   category: string | null
-  my_ingress: number
-  my_egress: number
-  my_net: number
-  my_transaction_count: number
+  stockedIn: number
+  taken: number
+  net: number
+  transactionCount: number
 }

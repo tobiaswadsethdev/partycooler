@@ -4,28 +4,15 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { createTransaction } from '@/lib/actions/transactions'
-import type { Product, InventoryStatus } from '@/lib/types'
+import type { ProductStock } from '@/lib/types'
 
 const schema = z.object({
   product_id: z.string().uuid('Please select a product'),
@@ -35,26 +22,28 @@ const schema = z.object({
   is_adjustment: z.boolean().default(false),
 })
 
-type FormValues = z.infer<typeof schema>
+type FormInput = z.input<typeof schema>
+type FormValues = z.output<typeof schema>
 
 interface TransactionFormProps {
-  products: Product[]
-  inventoryStatus?: InventoryStatus[]
+  products: ProductStock[]
   defaultProductId?: string
   defaultType?: 'ingress' | 'egress'
   onSuccess?: () => void
 }
 
+const TYPES = [
+  { value: 'egress', label: 'Stock out', Icon: ArrowUpFromLine, active: 'bg-card text-destructive shadow-sm ring-1 ring-border' },
+  { value: 'ingress', label: 'Stock in', Icon: ArrowDownToLine, active: 'bg-card text-success shadow-sm ring-1 ring-border' },
+] as const
+
 export function TransactionForm({
   products,
-  inventoryStatus = [],
   defaultProductId,
   defaultType = 'egress',
   onSuccess,
 }: TransactionFormProps) {
-  const qtyMap = new Map(inventoryStatus.map((s) => [s.product_id, s.current_quantity]))
-
-  const form = useForm<FormValues>({
+  const form = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       product_id: defaultProductId ?? '',
@@ -102,42 +91,35 @@ export function TransactionForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        {/* Transaction type toggle */}
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        {/* Transaction type segmented control */}
         <FormField
           control={form.control}
           name="transaction_type"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Type</FormLabel>
               <FormControl>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => { field.onChange('ingress'); form.setValue('is_adjustment', false) }}
-                    className={cn(
-                      'flex items-center justify-center gap-2 rounded-md border px-4 py-3 text-sm font-medium transition-colors',
-                      field.value === 'ingress'
-                        ? 'border-[var(--success)] bg-[var(--success)]/10 text-[var(--success)] hover:bg-[var(--success)]/20'
-                        : 'border-border text-muted-foreground hover:bg-muted hover:border-muted-foreground/40'
-                    )}
-                  >
-                    <ArrowDownToLine className="h-4 w-4" />
-                    Stock In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { field.onChange('egress'); form.setValue('paid_by_pant', false) }}
-                    className={cn(
-                      'flex items-center justify-center gap-2 rounded-md border px-4 py-3 text-sm font-medium transition-colors',
-                      field.value === 'egress'
-                        ? 'border-destructive bg-destructive/10 text-destructive hover:bg-destructive/20'
-                        : 'border-border text-muted-foreground hover:bg-muted hover:border-muted-foreground/40'
-                    )}
-                  >
-                    <ArrowUpFromLine className="h-4 w-4" />
-                    Stock Out
-                  </button>
+                <div role="radiogroup" aria-label="Transaction type" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+                  {TYPES.map(({ value, label, Icon, active }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={field.value === value}
+                      onClick={() => {
+                        field.onChange(value)
+                        if (value === 'ingress') form.setValue('is_adjustment', false)
+                        else form.setValue('paid_by_pant', false)
+                      }}
+                      className={cn(
+                        'flex h-9 items-center justify-center gap-2 rounded-md text-sm font-medium transition-all',
+                        field.value === value ? active : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      <Icon className="size-4" />
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </FormControl>
               <FormMessage />
@@ -145,7 +127,6 @@ export function TransactionForm({
           )}
         />
 
-        {/* Product select */}
         <FormField
           control={form.control}
           name="product_id"
@@ -154,24 +135,18 @@ export function TransactionForm({
               <FormLabel>Product</FormLabel>
               <Select onValueChange={field.onChange} value={field.value}>
                 <FormControl>
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select a product" />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
                   {products.map((p) => {
-                    const qty = qtyMap.get(p.id) ?? 0
-                    const isOutOfStock = transactionType === 'egress' && qty === 0
+                    const isOutOfStock = transactionType === 'egress' && p.quantity <= 0
                     return (
-                      <SelectItem
-                        key={p.id}
-                        value={p.id}
-                        disabled={isOutOfStock}
-                        className={cn(isOutOfStock && 'opacity-40 cursor-not-allowed')}
-                      >
-                        {p.name}
-                        {p.category ? ` · ${p.category}` : ''}
-                        {` (${qty})`}
+                      <SelectItem key={p.id} value={p.id} disabled={isOutOfStock}>
+                        <span>{p.name}</span>
+                        {p.category && <span className="text-muted-foreground">· {p.category}</span>}
+                        <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">{p.quantity} left</span>
                       </SelectItem>
                     )
                   })}
@@ -182,48 +157,84 @@ export function TransactionForm({
           )}
         />
 
-        {/* Quantity */}
         <FormField
           control={form.control}
           name="quantity"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Quantity</FormLabel>
-              <FormControl>
-                <Input type="number" min="1" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
+          render={({ field }) => {
+            const current = Number(field.value) || 0
+            return (
+              <FormItem>
+                <FormLabel>Quantity</FormLabel>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Decrease quantity"
+                    onClick={() => field.onChange(Math.max(1, current - 1))}
+                  >
+                    <Minus />
+                  </Button>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min="1"
+                      inputMode="numeric"
+                      className="text-center text-base font-semibold tabular-nums"
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={field.value as number | string}
+                      onChange={field.onChange}
+                    />
+                  </FormControl>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Increase quantity"
+                    onClick={() => field.onChange(current + 1)}
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+                <FormMessage />
+              </FormItem>
+            )
+          }}
         />
 
-        {/* Paid by Pant — only for stock in */}
         {transactionType === 'ingress' && (
           <FormField
             control={form.control}
             name="paid_by_pant"
             render={({ field }) => (
-              <FormItem className="flex items-center gap-2 space-y-0">
+              <FormItem className="flex items-start gap-3 rounded-lg border p-3">
                 <FormControl>
-                  <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                  <Checkbox checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
                 </FormControl>
-                <FormLabel className="font-normal cursor-pointer">Paid by Pant</FormLabel>
+                <div className="space-y-0.5">
+                  <FormLabel className="cursor-pointer">Paid by pant</FormLabel>
+                  <FormDescription className="text-xs">Bought with bottle-deposit money, not attributed to you.</FormDescription>
+                </div>
               </FormItem>
             )}
           />
         )}
 
-        {/* Stock adjustment — only for stock out */}
         {transactionType === 'egress' && (
           <FormField
             control={form.control}
             name="is_adjustment"
             render={({ field }) => (
-              <FormItem className="flex items-center gap-2 space-y-0">
+              <FormItem className="flex items-start gap-3 rounded-lg border p-3">
                 <FormControl>
-                  <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                  <Checkbox checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
                 </FormControl>
-                <FormLabel className="font-normal cursor-pointer">Stock adjustment</FormLabel>
+                <div className="space-y-0.5">
+                  <FormLabel className="cursor-pointer">Stock adjustment</FormLabel>
+                  <FormDescription className="text-xs">Correct a count difference instead of logging consumption.</FormDescription>
+                </div>
               </FormItem>
             )}
           />
@@ -231,12 +242,13 @@ export function TransactionForm({
 
         <Button
           type="submit"
-          className="w-full cursor-pointer hover:brightness-90 hover:shadow-md"
+          size="lg"
+          className="w-full shadow-sm"
           disabled={form.formState.isSubmitting}
-          variant={transactionType === 'egress' ? 'destructive' : 'default'}
+          variant={transactionType === 'egress' && !isAdjustment ? 'destructive' : 'default'}
         >
           {form.formState.isSubmitting
-            ? 'Recording...'
+            ? 'Recording…'
             : transactionType === 'ingress'
             ? 'Record stock in'
             : isAdjustment

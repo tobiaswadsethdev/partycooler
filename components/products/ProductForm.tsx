@@ -22,15 +22,17 @@ const productSchema = z.object({
   reorder_threshold: z.coerce.number().int().min(0).default(5),
 })
 
+type ProductFormInput = z.input<typeof productSchema>
+
 interface ProductFormProps {
-  defaultValues?: Partial<Product>
+  defaultValues?: Partial<Pick<Product, 'name' | 'category' | 'reorder_threshold'>>
   onSubmit: (values: ProductFormValues) => Promise<void>
   submitLabel: string
   onCancel: () => void
 }
 
 export function ProductForm({ defaultValues, onSubmit, submitLabel, onCancel }: ProductFormProps) {
-  const form = useForm<ProductFormValues>({
+  const form = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: defaultValues?.name ?? '',
@@ -47,7 +49,7 @@ export function ProductForm({ defaultValues, onSubmit, submitLabel, onCancel }: 
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Name *</FormLabel>
+              <FormLabel>Name</FormLabel>
               <FormControl>
                 <Input placeholder="e.g. Coca-Cola 330ml" {...field} />
               </FormControl>
@@ -77,7 +79,7 @@ export function ProductForm({ defaultValues, onSubmit, submitLabel, onCancel }: 
               <FormItem>
                 <FormLabel>Reorder threshold</FormLabel>
                 <FormControl>
-                  <Input type="number" min="0" placeholder="5" {...field} />
+                  <Input type="number" min="0" placeholder="5" {...field} value={field.value as number | string} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -85,7 +87,7 @@ export function ProductForm({ defaultValues, onSubmit, submitLabel, onCancel }: 
           />
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="-mx-6 -mb-6 mt-2 flex justify-end gap-2 rounded-b-lg border-t bg-muted/40 px-6 py-4">
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel
           </Button>

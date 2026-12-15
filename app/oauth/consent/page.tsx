@@ -4,7 +4,9 @@ import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
+import { ArrowLeftRight, Bot, ShieldCheck } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { LogoMark } from '@/components/brand/Logo'
 
 interface ConsentDetails {
   clientName: string
@@ -78,27 +80,37 @@ function ConsentContent() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="space-y-1">
-        <CardTitle className="text-2xl font-bold">Authorize access</CardTitle>
+    <Card className="w-full max-w-md gap-5 shadow-xl shadow-primary/5">
+      <CardHeader className="space-y-2 text-center">
+        <div className="mb-3 flex items-center justify-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-xl border bg-muted">
+            <Bot className="size-5 text-muted-foreground" />
+          </div>
+          <ArrowLeftRight className="size-4 text-muted-foreground" />
+          <LogoMark className="size-10 rounded-xl" />
+        </div>
+        <CardTitle className="text-xl font-semibold">Authorize access</CardTitle>
         <CardDescription>
           {details
             ? `${details.clientName} wants to access your Partycooler account`
-            : 'Loading authorization request...'}
+            : 'Loading authorization request…'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {details && details.scopes.length > 0 && (
-          <div>
-            <p className="text-sm font-medium">Requested permissions</p>
-            <ul className="mt-1 list-disc pl-5 text-sm text-muted-foreground">
+          <div className="rounded-xl border bg-muted/40 p-4">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Requested permissions</p>
+            <ul className="mt-2 space-y-1.5 text-sm">
               {details.scopes.map((scope) => (
-                <li key={scope}>{scope}</li>
+                <li key={scope} className="flex items-center gap-2">
+                  <ShieldCheck className="size-4 text-primary" />
+                  <code className="font-mono text-xs">{scope}</code>
+                </li>
               ))}
             </ul>
           </div>
         )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
       </CardContent>
       <CardFooter className="flex gap-2">
         <Button
@@ -110,7 +122,7 @@ function ConsentContent() {
           Deny
         </Button>
         <Button className="flex-1" disabled={!details || submitting} onClick={() => decide(true)}>
-          {submitting ? 'Submitting...' : 'Approve'}
+          {submitting ? 'Submitting…' : 'Approve'}
         </Button>
       </CardFooter>
     </Card>
@@ -119,10 +131,14 @@ function ConsentContent() {
 
 export default function ConsentPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
-      <Suspense fallback={null}>
-        <ConsentContent />
-      </Suspense>
+    <div className="relative flex min-h-svh items-center justify-center overflow-hidden bg-background px-4">
+      <div className="bg-grid mask-fade-b pointer-events-none absolute inset-0 opacity-50" />
+      <div className="bg-glow pointer-events-none absolute inset-0" />
+      <div className="relative w-full max-w-md">
+        <Suspense fallback={null}>
+          <ConsentContent />
+        </Suspense>
+      </div>
     </div>
   )
 }

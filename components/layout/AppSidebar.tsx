@@ -1,118 +1,114 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import {
-  Home,
-  LayoutDashboard,
-  Package,
-  Activity,
-  LogOut,
-  Thermometer,
-  Settings,
-} from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { usePathname } from 'next/navigation'
+import { Bot, Sparkles } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import { cn } from '@/lib/utils'
-
-const navItems = [
-  { href: '/protected/home', label: 'Home', icon: Home },
-  { href: '/protected/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/protected/products', label: 'Products', icon: Package },
-  { href: '/protected/activity', label: 'Activity', icon: Activity },
-]
+import { Logo } from '@/components/brand/Logo'
+import { UserMenu } from '@/components/layout/UserMenu'
+import { mainNav, settingsNav, isActivePath, type NavItem } from '@/components/layout/nav'
 
 interface AppSidebarProps {
   name: string | null
   email: string
+  lowStockCount: number
 }
 
-export function AppSidebar({ name, email }: AppSidebarProps) {
+function NavLink({ item, pathname, badge }: { item: NavItem; pathname: string; badge?: number }) {
+  const isActive = isActivePath(pathname, item.href)
+  const Icon = item.icon
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={isActive}
+        tooltip={item.label}
+        className="h-9 text-sidebar-foreground/80 data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:shadow-xs data-[active=true]:ring-1 data-[active=true]:ring-sidebar-border"
+      >
+        <Link href={item.href} aria-current={isActive ? 'page' : undefined}>
+          <Icon className={isActive ? 'text-primary' : undefined} />
+          <span>{item.label}</span>
+        </Link>
+      </SidebarMenuButton>
+      {badge ? (
+        <SidebarMenuBadge className="top-2! rounded-full bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/20">
+          {badge}
+        </SidebarMenuBadge>
+      ) : null}
+    </SidebarMenuItem>
+  )
+}
+
+export function AppSidebar({ name, email, lowStockCount }: AppSidebarProps) {
   const pathname = usePathname()
-  const router = useRouter()
-
-  async function handleLogout() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/auth/login')
-    router.refresh()
-  }
-
-  const isSettingsActive = pathname === '/protected/settings'
 
   return (
-    <Sidebar>
-      <SidebarHeader className="border-b px-4 py-4">
-        <Link href="/protected/home" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Thermometer className="h-4 w-4" />
-          </div>
-          <span className="font-semibold text-base">Partycooler</span>
+    <Sidebar variant="inset">
+      <SidebarHeader className="px-3 pt-3 pb-2">
+        <Link href="/protected/home" className="rounded-md px-1 py-1">
+          <Logo showBadge />
         </Link>
       </SidebarHeader>
 
-      <SidebarContent className="px-2 py-2">
-        <SidebarMenu>
-          {navItems.map(({ href, label, icon: Icon }) => {
-            const isActive = pathname === href || pathname.startsWith(href + '/')
-            return (
-              <SidebarMenuItem key={href}>
-                <SidebarMenuButton asChild isActive={isActive}>
-                  <Link
-                    href={href}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={cn(
-                      'flex items-center gap-3',
-                      isActive && 'font-medium'
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                    <span>{label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )
-          })}
-        </SidebarMenu>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              {mainNav.map((item) => (
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  pathname={pathname}
+                  badge={item.href === '/protected/inventory' ? lowStockCount : undefined}
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Account</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              <NavLink item={settingsNav} pathname={pathname} />
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t px-2 py-2 space-y-1">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isSettingsActive}>
-              <Link
-                href="/protected/settings"
-                aria-current={isSettingsActive ? 'page' : undefined}
-                className={cn('flex items-center gap-3', isSettingsActive && 'font-medium')}
-              >
-                <Settings className="h-5 w-5" />
-                <span>Settings</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-
-        <div className="flex items-center justify-between gap-2 px-2 py-1">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{name ?? email}</p>
-            {name && <p className="truncate text-xs text-muted-foreground">{email}</p>}
+      <SidebarFooter className="gap-3">
+        <Link
+          href="/protected/settings#integrations"
+          className="group-data-[collapsible=icon]:hidden relative block overflow-hidden rounded-xl border bg-card p-3.5 shadow-xs transition-shadow hover:shadow-md"
+        >
+          <div className="bg-glow pointer-events-none absolute inset-0" />
+          <div className="relative space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <Sparkles className="size-3.5 text-primary" />
+              New: MCP server
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Log drinks straight from Claude or any other MCP client.
+            </p>
+            <div className="flex items-center gap-1 pt-0.5 text-[11px] font-medium text-primary">
+              <Bot className="size-3" /> Connect in Settings →
+            </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
+        </Link>
+        <UserMenu name={name} email={email} />
       </SidebarFooter>
     </Sidebar>
   )

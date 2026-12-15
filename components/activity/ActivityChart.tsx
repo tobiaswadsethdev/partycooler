@@ -18,7 +18,7 @@ import {
   EmptyDescription,
 } from '@/components/ui/empty'
 import { Activity } from 'lucide-react'
-import type { ActivityChartPoint } from '@/lib/actions/activity'
+import type { ChartPoint } from '@/lib/types'
 
 const chartConfig = {
   ingress: {
@@ -32,7 +32,7 @@ const chartConfig = {
 } satisfies ChartConfig
 
 interface ActivityChartProps {
-  data: ActivityChartPoint[]
+  data: ChartPoint[]
 }
 
 export function ActivityChart({ data }: ActivityChartProps) {
@@ -43,12 +43,12 @@ export function ActivityChart({ data }: ActivityChartProps) {
     index % 5 === 0 ? data[index]?.date ?? '' : ''
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Daily activity</CardTitle>
-        <CardDescription>Stock movements over the last 30 days</CardDescription>
+    <Card className="gap-4 shadow-xs">
+      <CardHeader className="gap-0.5 border-b px-5 [.border-b]:pb-4">
+        <CardTitle className="text-sm">Daily activity</CardTitle>
+        <CardDescription className="text-xs">Stock movements over the last 30 days</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-5">
         {!hasActivity ? (
           <Empty className="border-0 py-8">
             <EmptyMedia variant="icon"><Activity /></EmptyMedia>
@@ -62,7 +62,7 @@ export function ActivityChart({ data }: ActivityChartProps) {
         ) : (
           <ChartContainer config={chartConfig} className="min-h-[200px] w-full sm:aspect-auto sm:h-[180px] md:h-[220px]">
             <BarChart data={data} margin={{ left: 0, right: 8, top: 4, bottom: 0 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="var(--border)" />
               <XAxis
                 dataKey="date"
                 tickLine={false}
@@ -73,9 +73,9 @@ export function ActivityChart({ data }: ActivityChartProps) {
               <YAxis tickLine={false} axisLine={false} width={28} />
               <ReferenceLine y={0} stroke="var(--border)" />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <ChartLegend content={<ChartLegendContent />} />
-              <Bar dataKey="ingress" fill="var(--color-success)" fillOpacity={0.85} radius={[2, 2, 0, 0]} />
-              <Bar dataKey="egress" fill="var(--color-destructive)" fillOpacity={0.85} radius={[2, 2, 0, 0]} />
+              <ChartLegend itemSorter={null} content={<ChartLegendContent />} />
+              <Bar dataKey="ingress" fill="var(--color-success)" fillOpacity={0.9} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="egress" fill="var(--color-destructive)" fillOpacity={0.9} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ChartContainer>
         )}

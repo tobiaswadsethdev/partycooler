@@ -39,7 +39,7 @@ export function DeleteProductButton({ id, name }: DeleteProductButtonProps) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
           <Trash2 className="h-4 w-4" />
           <span className="sr-only">Delete {name}</span>
         </Button>
@@ -56,7 +56,7 @@ export function DeleteProductButton({ id, name }: DeleteProductButtonProps) {
           <AlertDialogAction
             onClick={handleDelete}
             disabled={loading}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            className="bg-destructive text-white hover:bg-destructive/90"
           >
             {loading ? 'Deleting...' : 'Delete'}
           </AlertDialogAction>
